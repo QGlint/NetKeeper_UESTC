@@ -1,0 +1,13 @@
+[Unit]
+Description=NetKeeper UESTC campus network monitor
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/netkeeper-uestc --config %h/.config/netkeeper-uestc/config.toml run
+Restart=on-failure
+RestartSec=15
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

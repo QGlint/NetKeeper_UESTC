@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetKeeper UESTC 配置</title>
+<style>
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; background: #edf3f2; color: #142b2b; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2rem 1rem; }
+main { width: min(100%, 34rem); margin: auto; padding: clamp(1.25rem, 4vw, 2rem); background: #fff; border: 1px solid #cbdad8; border-radius: 1rem; }
+h1 { margin: 0 0 .4rem; font-size: 1.65rem; }
+p { margin: 0 0 1.25rem; color: #425d5b; line-height: 1.5; }
+form { display: grid; gap: 1rem; }
+label { display: grid; gap: .35rem; font-size: .95rem; font-weight: 600; min-width: 0; }
+.row { display: grid; grid-template-columns: 1fr 6rem; gap: .75rem; }
+input, select, button { min-height: 2.6rem; width: 100%; border-radius: .5rem; font: inherit; }
+input, select { background: #f7faf9; color: #142b2b; border: 1px solid #aabebb; padding: .45rem .55rem; }
+:focus-visible { outline: 2px solid #15776a; outline-offset: 2px; }
+button { background: #116558; color: #fff; border: 0; font-weight: 650; cursor: pointer; margin-top: .25rem; }
+button:hover { background: #0c5146; }
+small { color: #425d5b; font-weight: 400; }
+.error { padding: .65rem; color: #832f21; background: #fff0eb; border-radius: .5rem; }
+@media (prefers-color-scheme: dark) {
+  :root { background: #101b1b; color: #e6f4f1; }
+  main { background: #182828; border-color: #324949; }
+  p, small { color: #b1ceca; }
+  input, select { background: #142323; color: #e6f4f1; border-color: #607b77; }
+  :focus-visible { outline-color: #75d6c7; }
+  .error { color: #ffd9cf; background: #572d26; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>NetKeeper UESTC</h1>
+  <p>选择校园网接入点并保存账号。</p>
+  {{error}}
+  <form method="post">
+    <label>接入点
+      <select id="profile">
+        <option value="main">主楼</option>
+        <option value="dorm">宿舍</option>
+        <option value="custom">自定义</option>
+      </select>
+    </label>
+    <div class="row">
+      <label>网关地址
+        <input id="portal" name="portal" type="url" value="{{portal}}" required>
+      </label>
+      <label>ac_id
+        <input id="ac_id" name="ac_id" type="number" min="1" max="65535" value="{{ac_id}}" required>
+      </label>
+    </div>
+    <label>校园网账号
+      <input name="username" value="{{username}}" autocomplete="username" required>
+    </label>
+    <label>校园网密码
+      <input name="password" type="password" autocomplete="current-password" {{password_required}}>
+    </label>
+    <label>运营商后缀
+      <input name="suffix" value="{{suffix}}" list="providers" autocomplete="off">
+      <datalist id="providers">
+        <option value="@dx-uestc">校园网</option>
+        <option value="@dx">电信</option>
+        <option value="@cmcc">移动</option>
+      </datalist>
+      <small>账号已经包含 @ 后缀时，使用账号中的后缀。</small>
+    </label>
+    <label>网卡
+      <input name="interface" value="{{interface}}" list="interfaces" placeholder="留空使用系统路由" autocomplete="off">
+      <datalist id="interfaces">{{interfaces}}</datalist>
+    </label>
+    <button type="submit">保存配置</button>
+  </form>
+</main>
+<script>
+const profile = document.querySelector("#profile");
+const portal = document.querySelector("#portal");
+const acId = document.querySelector("#ac_id");
+const presets = {
+  main: ["http://10.253.0.237", "1"],
+  dorm: ["http://10.253.0.235", "3"]
+};
+function syncProfile() {
+  profile.value = Object.keys(presets).find(key =>
+    presets[key][0] === portal.value && presets[key][1] === acId.value
+  ) || "custom";
+}
+profile.addEventListener("change", () => {
+  if (presets[profile.value]) {
+    [portal.value, acId.value] = presets[profile.value];
+  } else {
+    portal.focus();
+  }
+});
+portal.addEventListener("input", syncProfile);
+acId.addEventListener("input", syncProfile);
+syncProfile();
+</script>
+</body>
+</html>

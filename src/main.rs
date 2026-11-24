@@ -27,7 +27,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 打开配置窗口
+    /// 配置校园网账号和接入点
     Setup {
         /// 使用终端向导
         #[arg(long)]
@@ -64,7 +64,7 @@ fn execute(cli: Cli) -> Result<()> {
     let path = cli.config.map_or_else(config::default_path, Ok)?;
     match cli.command {
         Some(Command::Setup { cli: true }) => setup::console(&path),
-        Some(Command::Setup { cli: false }) => setup::browser(&path),
+        Some(Command::Setup { cli: false }) => setup::interactive(&path),
         Some(Command::Credentials) => setup::credentials(&path),
         Some(Command::Run) => run(&path),
         Some(Command::Login) => {
@@ -92,7 +92,7 @@ fn execute(cli: Cli) -> Result<()> {
         Some(Command::Interfaces) => unreachable!("handled before resolving config"),
         None => {
             if !path.try_exists()? {
-                setup::browser(&path)?;
+                setup::interactive(&path)?;
             }
             run(&path)
         }

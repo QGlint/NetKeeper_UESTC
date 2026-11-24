@@ -6,7 +6,7 @@
 
 1. 先将电脑接入校园网的有线或 Wi-Fi 网络。
 2. 从 [GitHub Releases](https://github.com/QGlint/NetKeeper_UESTC/releases) 下载对应系统和架构的压缩包，并解压。一般 Windows 和 Intel 电脑选 `x86_64`，Apple Silicon 和 ARM 电脑选 `aarch64`。
-3. Windows 可双击 `netkeeper-uestc.exe`。Linux 和 macOS 从终端运行 `./netkeeper-uestc`。首次运行会在浏览器中打开本机配置窗口。保存后，程序开始监测网络。
+3. Windows 可双击 `netkeeper-uestc.exe`。Linux 和 macOS 从终端运行 `./netkeeper-uestc`。首次运行会打开本机浏览器配置窗口，SSH 或无桌面的 Linux 会直接进入终端向导。保存后，程序开始监测网络。
 4. 选择接入点、填写校园网账号与密码。校园网后缀通常是 `@dx-uestc`，电信为 `@dx`，移动为 `@cmcc`。账号中已带 `@` 后缀时，会直接使用完整账号。
 
 | 接入点 | 网关 | `ac_id` |
@@ -14,7 +14,13 @@
 | 主楼有线 | `http://10.253.0.237` | `1` |
 | 宿舍公寓 | `http://10.253.0.235` | `3` |
 
-无桌面环境时，用 `./netkeeper-uestc setup --cli` 配置，再执行 `./netkeeper-uestc run`。macOS 若拦截下载的程序，可到「系统设置 → 隐私与安全性」允许你确认来源的二进制运行。
+macOS 若拦截下载的程序，可到「系统设置 → 隐私与安全性」允许你确认来源的二进制运行。
+
+### 纯终端配置
+
+首次配置时执行 `./netkeeper-uestc setup --cli`，按提示选择接入点并输入账号和密码。配置完成后可用 `./netkeeper-uestc run` 前台运行。
+
+之后执行 `./netkeeper-uestc credentials` 更新账号密码。只改密码时，在账号提示处直接按回车。密码输入和确认均不回显，守护进程会在下一轮检测时读取新配置。通过 SSH 执行命令时，可用 `ssh -t` 分配交互式终端。
 
 ## 常用命令
 
@@ -22,7 +28,7 @@
 
 | 命令 | 用途 |
 | --- | --- |
-| `./netkeeper-uestc setup` | 打开本机浏览器配置窗口 |
+| `./netkeeper-uestc setup` | 自动选择浏览器配置窗口或终端向导 |
 | `./netkeeper-uestc setup --cli` | 使用终端配置向导 |
 | `./netkeeper-uestc credentials` | 重新输入账号和密码，输入密码时终端不回显 |
 | `./netkeeper-uestc status` | 检测互联网和校园网认证网关 |
@@ -50,7 +56,13 @@ loginctl enable-linger
 systemctl --user enable --now netkeeper-uestc.service
 ```
 
-纯终端安装可把 `setup` 改为 `setup --cli`。若 logind 要求管理员授权，执行 `sudo loginctl enable-linger "$USER"`。开启 linger 后，systemd 会在开机时启动用户管理器，并在退出登录后保留服务。[systemd loginctl 文档](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)
+若 logind 要求管理员授权，执行 `sudo loginctl enable-linger "$USER"`。开启 linger 后，systemd 会在开机时启动用户管理器，并在退出登录后保留服务。[systemd loginctl 文档](https://www.freedesktop.org/software/systemd/man/latest/loginctl.html)
+
+更新服务使用的账号密码时，指定与服务相同的配置文件。
+
+```sh
+"$HOME/.local/bin/netkeeper-uestc" --config "$HOME/.config/netkeeper-uestc/config.toml" credentials
+```
 
 ```sh
 systemctl --user status netkeeper-uestc.service

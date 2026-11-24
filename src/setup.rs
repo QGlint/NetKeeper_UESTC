@@ -1,5 +1,6 @@
 use std::{
-    io::{self, Read, Write},
+    env,
+    io::{self, IsTerminal, Read, Write},
     path::Path,
     time::{Duration, Instant},
 };
@@ -14,9 +15,26 @@ use crate::{
     network,
 };
 
+pub fn interactive(path: &Path) -> Result<()> {
+    let remote = ["SSH_CONNECTION", "SSH_TTY"]
+        .iter()
+        .any(|name| env::var_os(name).is_some_and(|value| !value.is_empty()));
+    let linux_without_desktop = cfg!(target_os = "linux")
+        && ["DISPLAY", "WAYLAND_DISPLAY"]
+            .iter()
+            .all(|name| env::var_os(name).is_none_or(|value| value.is_empty()));
+
+    if remote || linux_without_desktop {
+        console(path)
+    } else {
+        browser(path)
+    }
+}
+
 pub fn console(path: &Path) -> Result<()> {
+    require_terminal()?;
     let mut config = Config::load_optional(path)?.unwrap_or_else(Config::initial);
-    println!("NetKeeper UESTC 初始配置");
+    println!("NetKeeper UESTC 终端配置");
     println!("1. 主楼（{MAIN_PORTAL}, ac_id=1）");
     println!("2. 宿舍（{DORM_PORTAL}, ac_id=3）");
     println!("3. 手动填写网关和 ac_id");
@@ -70,9 +88,18 @@ pub fn console(path: &Path) -> Result<()> {
 }
 
 pub fn credentials(path: &Path) -> Result<()> {
+    require_terminal()?;
     let mut config = Config::load(path)?;
     read_credentials(&mut config)?;
     save(path, &config)
+}
+
+fn require_terminal() -> Result<()> {
+    ensure!(
+        io::stdin().is_terminal(),
+        "请在交互式终端中运行此命令。通过 SSH 登录时可使用 ssh -t 分配终端。"
+    );
+    Ok(())
 }
 
 pub fn show_interfaces() -> Result<()> {
@@ -101,14 +128,19 @@ fn read_credentials(config: &mut Config) -> Result<()> {
     if !username.is_empty() {
         config.account.username = username;
     }
-    let password =
-        rpassword::prompt_password("校园网密码（输入不可见）：").context("无法从终端读取密码")?;
+    let password = prompt_password("校园网密码（输入不可见）")?;
     ensure!(!password.is_empty(), "请输入校园网密码");
-    let confirmation =
-        rpassword::prompt_password("再次输入密码：").context("无法从终端读取密码")?;
+    let confirmation = prompt_password("再次输入密码")?;
     ensure!(password == confirmation, "两次输入的密码不一致");
     config.account.password = password;
     Ok(())
+}
+
+fn prompt_password(prompt: &str) -> Result<String> {
+    inquire::Password::new(prompt)
+        .without_confirmation()
+        .prompt()
+        .context("无法从终端读取密码")
 }
 
 fn save(path: &Path, config: &Config) -> Result<()> {
@@ -117,7 +149,7 @@ fn save(path: &Path, config: &Config) -> Result<()> {
     Ok(())
 }
 
-pub fn browser(path: &Path) -> Result<()> {
+fn browser(path: &Path) -> Result<()> {
     let mut config = Config::load_optional(path)?.unwrap_or_else(Config::initial);
     let server =
         Server::http(("127.0.0.1", 0)).map_err(|_| anyhow::anyhow!("无法启动本地配置窗口"))?;
@@ -130,9 +162,14 @@ pub fn browser(path: &Path) -> Result<()> {
     let origin = format!("http://{host}");
     let url = format!("{origin}{route}");
 
-    println!("在浏览器中打开 {url}");
-    if webbrowser::open(&url).is_err() {
-        println!("请手动打开上面的地址，或用 Ctrl+C 退出后运行 setup --cli。");
+    match webbrowser::open(&url) {
+        Ok(()) => println!("在浏览器中打开 {url}"),
+        Err(_) if io::stdin().is_terminal() => {
+            drop(server);
+            eprintln!("无法打开浏览器，进入终端配置。");
+            return console(path);
+        }
+        Err(_) => println!("请在本机浏览器中手动打开 {url}"),
     }
 
     let deadline = Instant::now() + Duration::from_secs(10 * 60);

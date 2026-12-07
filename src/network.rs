@@ -16,6 +16,7 @@ use reqwest::{
 };
 use scraper::{Html, Selector};
 use serde::Deserialize;
+use serde_json::Value;
 use url::Url;
 
 use crate::{
@@ -167,7 +168,8 @@ impl NetworkClient {
                 .send()
                 .map_err(|error| request_error("请求校园网挑战令牌失败", error))?,
             "读取令牌响应失败",
-        )?)?;
+        )?)
+        .context("解析校园网挑战响应失败")?;
         let token = challenge
             .challenge
             .as_deref()
@@ -183,7 +185,8 @@ impl NetworkClient {
                 .send()
                 .map_err(|error| request_error("提交校园网认证失败", error))?,
             "读取认证响应失败",
-        )?)?;
+        )?)
+        .context("解析校园网登录响应失败")?;
         if reply.suc_msg.as_deref() == Some("ip_already_online_error")
             || reply.error.as_deref() == Some("ip_already_online_error")
         {
@@ -307,7 +310,8 @@ fn page_ip(url: &Url, html: &Html, body: &str) -> Option<Ipv4Addr> {
 struct PortalReply {
     challenge: Option<String>,
     error: Option<String>,
-    ecode: Option<String>,
+    // SRun returns a numeric code on success and can return a string on failure.
+    ecode: Option<Value>,
     suc_msg: Option<String>,
     online_ip: Option<String>,
     user_name: Option<String>,
@@ -316,16 +320,18 @@ struct PortalReply {
 
 impl PortalReply {
     fn error_code(&self) -> String {
-        let Some(code) = self.ecode.as_deref() else {
-            return String::new();
-        };
-        if code.len() == 5
-            && code.starts_with('E')
-            && code.as_bytes()[1..].iter().all(u8::is_ascii_digit)
-        {
-            format!("（{code}）")
-        } else {
-            String::new()
+        match self.ecode.as_ref() {
+            Some(Value::Number(code)) if code.as_i64().is_some_and(|code| code != 0) => {
+                format!("（{code}）")
+            }
+            Some(Value::String(code))
+                if code.len() == 5
+                    && code.starts_with('E')
+                    && code.as_bytes()[1..].iter().all(u8::is_ascii_digit) =>
+            {
+                format!("（{code}）")
+            }
+            _ => String::new(),
         }
     }
 }
@@ -376,11 +382,11 @@ mod tests {
                 ),
                 (
                     "/cgi-bin/get_challenge",
-                    r#"netkeeper( {"error": "ok", "challenge":"0123456789abcdef0123456789abcdef"} );"#,
+                    r#"netkeeper( {"error": "ok", "ecode": 0, "challenge":"0123456789abcdef0123456789abcdef"} );"#,
                 ),
                 (
                     "/cgi-bin/srun_portal",
-                    r#"netkeeper({"error": "ok", "suc_msg":"login_ok"});"#,
+                    r#"netkeeper({"error": "ok", "ecode": 0, "suc_msg":"login_ok"});"#,
                 ),
             ];
             for (expected, body) in replies {
@@ -428,8 +434,20 @@ mod tests {
         });
 
         let result = NetworkClient::new(&config.network).unwrap().login(&config);
-        gateway.join().unwrap();
         assert!(matches!(result.unwrap(), LoginOutcome::Authenticated));
+        gateway.join().unwrap();
+    }
+
+    #[test]
+    fn reports_numeric_and_string_gateway_error_codes() {
+        for (response, expected) in [
+            (r#"{"ecode":0}"#, ""),
+            (r#"{"ecode":1}"#, "（1）"),
+            (r#"{"ecode":"E2553"}"#, "（E2553）"),
+            (r#"{"ecode":"private response text"}"#, ""),
+        ] {
+            assert_eq!(jsonp(response.into()).unwrap().error_code(), expected);
+        }
     }
 
     #[test]

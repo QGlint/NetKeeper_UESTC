@@ -41,7 +41,7 @@ macOS 若拦截下载的程序，可到「系统设置 → 隐私与安全性」
 
 ## 开机自启
 
-开机服务需要相应网卡能在桌面登录前接入校园网并取得 IPv4。使用 Wi-Fi 时，请在系统中设置为自动连接。Windows 按任务计划程序运行，macOS 按 LaunchDaemon 运行，Linux 按 systemd 用户服务运行。
+开机服务需要相应网卡能在桌面登录前接入校园网并取得 IPv4。服务会短间隔重试，等指定网卡取得 IPv4 后开始检测联网状态。使用 Wi-Fi 时，请在系统中设置为自动连接。Windows 按任务计划程序运行，macOS 按 LaunchDaemon 运行，Linux 按 systemd 用户服务运行。
 
 ### Linux（systemd）
 

@@ -15,6 +15,8 @@ use clap::{Parser, Subcommand};
 
 use crate::{config::Config, network::NetworkClient};
 
+const INTERFACE_RECHECK_INTERVAL: Duration = Duration::from_secs(2);
+
 #[derive(Parser)]
 #[command(version, about = "电子科技大学校园网自动认证与断线重连")]
 struct Cli {
@@ -140,7 +142,10 @@ fn run(path: &Path) -> Result<()> {
             Err(error) => {
                 report_error(&mut last_error, format!("{error:#}"));
                 online = None;
-                thread::sleep(interval);
+                failures = 0;
+                next_login = Instant::now();
+                retry = 30;
+                thread::sleep(interval.min(INTERFACE_RECHECK_INTERVAL));
                 continue;
             }
         };
